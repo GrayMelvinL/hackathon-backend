@@ -9,45 +9,16 @@ import { DoctorEntity } from './entities/doctor.entity';
 export class DoctorsService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateDoctorDto): Promise<DoctorEntity> {
-    return this.prisma.doctor.create({
-      data: dto,
+  findAll() {
+    return this.prisma.doctor.findMany({
+      include: { user: true },
     });
   }
 
-  async findAll(): Promise<DoctorEntity[]> {
-    return this.prisma.doctor.findMany();
-  }
-
-  async findOne(id: number): Promise<DoctorEntity> {
-    const doctor = await this.prisma.doctor.findUnique({
+  findOne(id: number) {
+    return this.prisma.doctor.findUnique({
       where: { id },
-    });
-
-    if (!doctor) {
-      throw new NotFoundException(`Doctor with id ${id} not found`);
-    }
-
-    return doctor;
-  }
-
-  async update(
-    id: number,
-    dto: UpdateDoctorDto,
-  ): Promise<DoctorEntity> {
-    await this.findOne(id);
-
-    return this.prisma.doctor.update({
-      where: { id },
-      data: dto,
-    });
-  }
-
-  async remove(id: number): Promise<DoctorEntity> {
-    await this.findOne(id);
-
-    return this.prisma.doctor.delete({
-      where: { id },
+      include: { user: true },
     });
   }
 }

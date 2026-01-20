@@ -1,47 +1,50 @@
 import {
   Controller,
-  Get,
   Post,
+  Get,
+  Patch,
   Body,
   Param,
-  Patch,
-  Delete,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-
 import { AppointmentsService } from './appointments.service';
-import { CreateAppointmentDto } from './dto/create-appointment.dto';
-import { UpdateAppointmentDto } from './dto/update-appointment.dto';
-import { AppointmentEntity } from './entities/appointment.entity';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('appointments')
+@UseGuards(JwtAuthGuard)
 export class AppointmentsController {
   constructor(private readonly service: AppointmentsService) {}
 
   @Post()
-  create(@Body() dto: CreateAppointmentDto): Promise<AppointmentEntity> {
-    return this.service.create(dto);
+  create(@Req() req, @Body() dto: any) {
+    return this.service.create(req.user.id, dto);
   }
 
-  @Get()
-  findAll(): Promise<AppointmentEntity[]> {
-    return this.service.findAll();
+  @Get('patient')
+  findByPatient(@Req() req) {
+    return this.service.findByPatient(req.user.id);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string): Promise<AppointmentEntity> {
-    return this.service.findOne(+id);
+  @Get('doctor')
+  findByDoctor(@Req() req) {
+    return this.service.findByDoctor(req.user.id);
   }
 
-  @Patch(':id')
-  update(
+  @Patch(':id/status')
+  updateStatus(
+    @Req() req,
     @Param('id') id: string,
-    @Body() dto: UpdateAppointmentDto,
-  ): Promise<AppointmentEntity> {
-    return this.service.update(+id, dto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string): Promise<AppointmentEntity> {
-    return this.service.remove(+id);
+    @Body()
+    dto: {
+      status: 'APPROVED' | 'DECLINED' | 'DONE';
+      doctorNotes?: string;
+    },
+  ) {
+    return this.service.updateStatusByDoctor(
+      req.user.id,
+      Number(id),
+      dto,
+    );
   }
 }

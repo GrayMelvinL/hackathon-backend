@@ -1,10 +1,10 @@
-generator client {
-  provider = "prisma-client-js"
-}
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
 }
 
 model User {
@@ -14,77 +14,85 @@ model User {
   password  String
   role      String
   createdAt DateTime @default(now())
+
+  patient Patient?
+  doctor  Doctor?
+}
+
+model Patient {
+  id           Int           @id @default(autoincrement())
+  userId       Int           @unique
+  name         String
+  email        String        @unique
+  phone        String
+  gender       String
+  birthDate    DateTime
+  address      String
+  createdAt    DateTime      @default(now())
+
+  user         User          @relation(fields: [userId], references: [id])
+  appointments Appointment[]
 }
 
 model Doctor {
   id             Int      @id @default(autoincrement())
   name           String
-  specialization String
+  email          String
   phone          String
-  email          String   @unique
+  specialization String
   licenseNumber  String
   address        String
+  createdAt      DateTime @default(now())
+
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id])
 
   appointments  Appointment[]
   prescriptions Prescription[]
-
-  createdAt DateTime @default(now())
 }
 
-model Patient {
-  id        Int      @id @default(autoincrement())
-  name      String
-  birthDate DateTime
-  gender    String
-  phone     String
-  email     String   @unique
-  address   String
-
-  appointments  Appointment[]
-  prescriptions Prescription[]
-
-  createdAt DateTime @default(now())
+enum AppointmentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  DONE
 }
 
 model Appointment {
-  id        Int      @id @default(autoincrement())
-  patientId Int
-  doctorId  Int
-  schedule  DateTime
-  status    String
-  notes     String?
+  id           Int               @id @default(autoincrement())
+  patientId    Int
+  doctorId     Int
+  schedule     DateTime
+  status       AppointmentStatus @default(PENDING)
+  patientNotes String?
+  doctorNotes  String?
+  createdAt    DateTime          @default(now())
 
   patient Patient @relation(fields: [patientId], references: [id])
   doctor  Doctor  @relation(fields: [doctorId], references: [id])
 
-  prescriptions Prescription[]
-
-  createdAt DateTime @default(now())
+  prescription Prescription?
 }
 
 model Prescription {
   id            Int      @id @default(autoincrement())
   appointmentId Int
   doctorId      Int
-  patientId     Int
-  notes         String?
+  createdAt     DateTime @default(now())
 
-  appointment Appointment @relation(fields: [appointmentId], references: [id])
-  doctor      Doctor      @relation(fields: [doctorId], references: [id])
-  patient     Patient     @relation(fields: [patientId], references: [id])
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  doctor        Doctor      @relation(fields: [doctorId], references: [id])
+  details       PrescriptionDetail[]
 
-  details PrescriptionDetail[]
-
-  createdAt DateTime @default(now())
+  @@unique([appointmentId])
 }
 
 model PrescriptionDetail {
   id             Int    @id @default(autoincrement())
   prescriptionId Int
-  medicineName   String
+  medicine       String
   dosage         String
-  frequency      String
-  duration       String
+  note           String?
 
-  prescription Prescription @relation(fields: [prescriptionId], references: [id])
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
 }

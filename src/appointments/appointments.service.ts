@@ -1,87 +1,120 @@
 import {
   Injectable,
-  NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-
-import { CreateAppointmentDto } from './dto/create-appointment.dto';
-import { UpdateAppointmentDto } from './dto/update-appointment.dto';
-import { AppointmentEntity } from './entities/appointment.entity';
 
 @Injectable()
 export class AppointmentsService {
   constructor(private prisma: PrismaService) {}
 
-  // CREATE
-  async create(dto: CreateAppointmentDto): Promise<AppointmentEntity> {
-    // pastikan patient ada
+  async create(
+    userId: number,
+    dto: {
+      doctorId: number;
+      schedule: string;
+      patientNotes?: string;
+    },
+  ) {
     const patient = await this.prisma.patient.findUnique({
-      where: { id: dto.patientId },
+      where: { userId },
     });
-    if (!patient) {
-      throw new BadRequestException('Patient not found');
-    }
 
-    // pastikan doctor ada
-    const doctor = await this.prisma.doctor.findUnique({
-      where: { id: dto.doctorId },
-    });
-    if (!doctor) {
-      throw new BadRequestException('Doctor not found');
+    if (!patient) {
+      throw new BadRequestException('Patient tidak ditemukan');
     }
 
     return this.prisma.appointment.create({
       data: {
-        patientId: dto.patientId,
+        patientId: patient.id,
         doctorId: dto.doctorId,
         schedule: new Date(dto.schedule),
-        status: dto.status,
-        notes: dto.notes,
+        patientNotes: dto.patientNotes,
+        status: 'PENDING',
+      },
+      include: {
+        doctor: true,
+        patient: true,
       },
     });
   }
 
-  // READ ALL
-  async findAll(): Promise<AppointmentEntity[]> {
-    return this.prisma.appointment.findMany();
-  }
-
-  // READ ONE
-  async findOne(id: number): Promise<AppointmentEntity> {
-    const appointment = await this.prisma.appointment.findUnique({
-      where: { id },
+  async findByPatient(userId: number) {
+    const patient = await this.prisma.patient.findUnique({
+      where: { userId },
     });
 
-    if (!appointment) {
-      throw new NotFoundException(`Appointment with id ${id} not found`);
+    if (!patient) {
+      throw new BadRequestException('Patient tidak ditemukan');
     }
 
-    return appointment;
-  }
-
-  // UPDATE
-  async update(
-    id: number,
-    dto: UpdateAppointmentDto,
-  ): Promise<AppointmentEntity> {
-    await this.findOne(id);
-
-    return this.prisma.appointment.update({
-      where: { id },
-      data: {
-        ...dto,
-        schedule: dto.schedule ? new Date(dto.schedule) : undefined,
+    return this.prisma.appointment.findMany({
+      where: { patientId: patient.id },
+      orderBy: { schedule: 'desc' },
+      include: {
+        doctor: true,
+        prescription: true,
       },
     });
   }
 
-  // DELETE
-  async remove(id: number): Promise<AppointmentEntity> {
-    await this.findOne(id);
+  async findByDoctor(userId: number) {
+    const doctor = await this.prisma.doctor.findUnique({
+      where: { userId },
+    });
 
-    return this.prisma.appointment.delete({
-      where: { id },
+    if (!doctor) {
+      throw new BadRequestException('Doctor tidak ditemukan');
+    }
+
+    return this.prisma.appointment.findMany({
+      where: { doctorId: doctor.id },
+      orderBy: { schedule: 'desc' },
+      include: {
+        patient: true,
+        prescription: true,
+      },
+    });
+  }
+
+  async updateStatusByDoctor(
+    userId: number,
+    appointmentId: number,
+    dto: {
+      status: 'APPROVED' | 'DECLINED' | 'DONE';
+      doctorNotes?: string;
+    },
+  ) {
+    const doctor = await this.prisma.doctor.findUnique({
+      where: { userId },
+    });
+
+    if (!doctor) {
+      throw new BadRequestException('Doctor tidak ditemukan');
+    }
+
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+    });
+
+    if (!appointment || appointment.doctorId !== doctor.id) {
+      throw new BadRequestException('Appointment tidak valid');
+    }
+
+    if (appointment.status === 'DECLINED') {
+      throw new BadRequestException('Appointment sudah ditolak');
+    }
+
+    if (appointment.status === 'DONE') {
+      throw new BadRequestException('Appointment sudah selesai');
+    }
+
+    return this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: dto.status,
+        doctorNotes: dto.doctorNotes,
+      },
     });
   }
 }

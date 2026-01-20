@@ -3,12 +3,20 @@ import { AuthService } from './auth.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private service: AuthService) {}
+  constructor(private readonly authService: AuthService) {}
 
   @Post('login')
-  login(
-    @Body() body: { email: string; password: string },
-  ) {
-    return this.service.login(body.email, body.password);
+  login(@Body() dto: { email: string; password: string }) {
+    return this.authService.login(dto.email, dto.password);
+  }
+
+  @Post('register/patient')
+  registerPatient(@Body() dto: any) {
+    return this.authService.registerPatient(dto);
+  }
+
+  @Post('register/doctor')
+  registerDoctor(@Body() dto: any) {
+    return this.authService.registerDoctor(dto);
   }
 }

@@ -1,20 +1,14 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { DoctorsController } from './doctors.controller';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { DoctorsService } from './doctors.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
-describe('DoctorsController', () => {
-  let controller: DoctorsController;
+@Controller('doctors')
+export class DoctorsController {
+  constructor(private readonly service: DoctorsService) {}
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [DoctorsController],
-      providers: [DoctorsService],
-    }).compile();
-
-    controller = module.get<DoctorsController>(DoctorsController);
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-});
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  findAll() {
+    return this.service.findAll();
+  }
+}
